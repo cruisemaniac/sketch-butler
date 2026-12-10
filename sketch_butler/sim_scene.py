@@ -173,10 +173,14 @@ class SimScene:
     def _upsert_primitive(self, slot: str, template_key: str, name: str, params: Dict[str, Any], xyz_m, yaw_deg: float, extra: Optional[Dict[str, Any]] = None) -> str:
         from cyberwave.rest.models.environment_procedural_primitive_create_schema import EnvironmentProceduralPrimitiveCreateSchema
         from cyberwave.rest.models.environment_procedural_primitive_patch_schema import EnvironmentProceduralPrimitivePatchSchema
+        from cyberwave.rest.models.position import Position
+        from cyberwave.rest.models.rotation import Rotation
 
         half = math.radians(yaw_deg) / 2
-        rotation = {"w": math.cos(half), "x": 0.0, "y": 0.0, "z": math.sin(half)}
-        position = {"x": float(xyz_m[0]), "y": float(xyz_m[1]), "z": float(xyz_m[2])}
+        # The schemas' anyOf wrappers silently drop a plain dict (the
+        # primitive then lands at the origin), so build them from JSON.
+        rotation = Rotation.from_json(json.dumps({"w": math.cos(half), "x": 0.0, "y": 0.0, "z": math.sin(half)}))
+        position = Position.from_json(json.dumps({"x": float(xyz_m[0]), "y": float(xyz_m[1]), "z": float(xyz_m[2])}))
         body = dict(name=name, parameters=params, position=position, rotation=rotation, fixed_base=True, **(extra or {}))
         pid = self.state.get(slot)
         if pid:
@@ -210,7 +214,7 @@ class SimScene:
                     "marker_id|id": mid,
                     "size|marker_size": size_m,
                     "use_for_localization": True,
-                    "visual|no_collision": True,
+                    "disable_collision|visual|no_collision": True,
                 },
             )
             xyz = self.frame.to_world((x, y, 1.0))
@@ -219,7 +223,7 @@ class SimScene:
     def add_paper(self) -> None:
         t = self.template(PAPER_TEMPLATE)
         w, h = (v / 1000.0 for v in self.cfg.paper_size_mm)
-        params = fit_parameters(t, {"width|size_x|length": w, "depth|size_y": h, "height|size_z|thickness": 0.001, "visual|no_collision": True})
+        params = fit_parameters(t, {"width|size_x|length": w, "depth|size_y": h, "height|size_z|thickness": 0.001, "color": "#ffffff", "disable_collision|visual|no_collision": True})
         x, y = self.cfg.paper_xy_mm
         xyz = self.frame.to_world((x, y, 0.5))
         self._upsert_primitive(
@@ -279,7 +283,12 @@ def grab_sim_frame(camera_twin, tries: int = 10, wait_s: float = 2.0):
     last = None
     for _ in range(tries):
         try:
-            return camera_twin.capture_frame("numpy", source_type="sim")
+            # capture_frame() is deprecated and forces source="local", which
+            # the simulation runtime refuses: sim frames come from the cloud.
+            frame = camera_twin.get_frame("numpy", source="cloud")
+            if frame is not None:
+                return frame
+            last = "empty frame"
         except Exception as e:  # the stream takes a few seconds to start
             last = e
             time.sleep(wait_s)
