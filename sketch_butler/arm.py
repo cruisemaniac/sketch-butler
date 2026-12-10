@@ -83,13 +83,27 @@ class CyberwaveArm:
         self.cfg = cfg
         self.cw = Cyberwave(environment_id=cfg.environment_id) if cfg.environment_id else Cyberwave()
         self.cw.affect(cfg.cyberwave_mode)
-        if cfg.twin_id:
-            self.twin = self.cw.twin(twin_id=cfg.twin_id)
-        else:
-            self.twin = self.cw.twin(cfg.asset, environment_id=cfg.environment_id)
+        twin_id = cfg.twin_id or self._find_twin(cfg)
+        self.twin = self.cw.twin(twin_id=twin_id)
         self._to_twin = dict(cfg.joint_names)
         self._from_twin = {v: k for k, v in self._to_twin.items()}
         log.info("Cyberwave twin ready (%s mode)", cfg.cyberwave_mode)
+
+    def _find_twin(self, cfg: ArmConfig) -> str:
+        """The one SO-101 twin already in ``environment_id``.
+
+        Never creates a twin: cw.twin(asset) would add a new one, so we
+        look up the existing twin instead and fail loudly if it is ambiguous.
+        """
+        if not cfg.environment_id:
+            raise RuntimeError("set arm.twin_id or arm.environment_id in config.yaml")
+        twins = list(self.cw.twins.list(environment_id=cfg.environment_id))
+        names = [f"{t.name} ({t.uuid})" for t in twins]
+        arms = [t for t in twins if "101" in (t.name or "") or "so101" in str(getattr(t, "slug", "") or "")]
+        if len(arms) == 1:
+            log.info("using twin %s (%s)", arms[0].name, arms[0].uuid)
+            return arms[0].uuid
+        raise RuntimeError(f"pick the twin with arm.twin_id; twins in the environment: {names or 'none'}")
 
     def _convert_out(self, name: str, value: float) -> float:
         return value * self.cfg.joint_sign.get(name, 1.0) + self.cfg.joint_offset_rad.get(name, 0.0)

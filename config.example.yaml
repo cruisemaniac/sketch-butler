@@ -5,8 +5,8 @@ arm:
   backend: cyberwave          # cyberwave | sim (offline)
   cyberwave_mode: playground  # playground (browser sim, free) | simulation (MuJoCo, credits) | live (real arm)
   asset: the-robot-studio/so101
-  # twin_id: your-workspace/twins/so101-desk   # reuse an existing twin instead of creating one
-  # environment_id: your-workspace/envs/desk
+  environment_id: ashwin-murali-thanalapatis-workspace/envs/sketch-butler
+  # twin_id: <uuid>   # optional; otherwise the one SO-101 twin in the environment is used
   # The dashboard twin names its joints "1".."6" (base to gripper); that is the default.
   # joint_names: {shoulder_pan: "1", shoulder_lift: "2", elbow_flex: "3", wrist_flex: "4", wrist_roll: "5", gripper: "6"}
   # If a joint moves the wrong way in the playground, flip it:
