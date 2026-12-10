@@ -45,6 +45,12 @@ class SketchPlan:
     out_dir: Path
 
 
+def _slug(text: str) -> str:
+    import re
+
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "drawing"
+
+
 class Butler:
     def __init__(self, cfg: Config, backend=None, realtime: bool = False):
         self.cfg = cfg
@@ -83,15 +89,31 @@ class Butler:
         if self._overhead is None:
             from .vision import Camera
 
-            self._overhead = Camera(self.cfg.camera.overhead_source, getattr(self.backend, "twin", None))
+            self._overhead = Camera(self.cfg.camera.overhead_source, self._camera_twin(self.cfg.camera.overhead_source))
         return self._overhead
 
     def front(self):
         if self._front is None:
             from .vision import Camera
 
-            self._front = Camera(self.cfg.camera.front_source, getattr(self.backend, "twin", None))
+            self._front = Camera(self.cfg.camera.front_source, self._camera_twin(self.cfg.camera.front_source))
         return self._front
+
+    def _camera_twin(self, source):
+        """The arm twin for "cyberwave:" sources, the named camera twin for "cwtwin:"."""
+        if isinstance(source, str) and source.startswith("cwtwin:"):
+            cw = getattr(self.backend, "cw", None)
+            if cw is None:
+                raise RuntimeError("cwtwin: cameras need the cyberwave arm backend")
+            ref = source.split(":", 1)[1]
+            if ref.count("-") == 4:
+                return cw.twin(twin_id=ref)
+            env = getattr(self.backend, "environment_uuid", None)
+            for t in cw.twins.list(environment_id=env):
+                if getattr(t, "name", "") == ref:
+                    return cw.twin(twin_id=t.uuid)
+            raise RuntimeError(f"no camera twin named {ref!r}; run `butler sim-setup`")
+        return getattr(self.backend, "twin", None)
 
     def out_dir(self, name: str) -> Path:
         d = Path(self.cfg.output_dir) / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}"
@@ -192,6 +214,8 @@ class Butler:
         placement=None,
         overhead_frame=None,
         sign: bool = True,
+        subject: Optional[str] = None,
+        draw_client=None,
     ) -> SketchPlan:
         """Everything up to (not including) motion. Fails before the arm moves."""
         import cv2
@@ -200,15 +224,23 @@ class Butler:
 
         d = self.cfg.draw
         style = style or d.style
-        out = self.out_dir(pattern or f"sketch-{style}")
+        if subject and style == "stipple":
+            style = "dotted"  # a line drawing has no tones to stipple
+        name = pattern or (f"draw-{_slug(subject)}" if subject else f"sketch-{style}")
+        out = self.out_dir(name)
         if placement is None:
             placement, _ = self.find_placement(overhead_frame)
 
         # 1. picture -> strokes and/or dots in 0..1 units
         strokes01: List[np.ndarray] = []
         dots01: List[np.ndarray] = []
-        if pattern:
-            strokes01 = st.test_pattern(pattern)
+        if pattern or subject:
+            if subject:
+                from .generate import draw_subject
+
+                strokes01 = draw_subject(subject, model=self.cfg.agent.model, client=draw_client)
+            else:
+                strokes01 = st.test_pattern(pattern)
             if style != "lines":
                 dots01 = [dotted_from_strokes(strokes01, d.dot_spacing_mm / placement.size_mm)]
                 strokes01 = []
@@ -334,9 +366,11 @@ class Butler:
         what = f"{dots} dots" if dots else f"{plan.stats['strokes']} strokes"
         return f"Done: {what}, about {plan.stats['est_minutes']} minutes."
 
-    def sketch(self, photo=None, pattern: Optional[str] = None, style: Optional[str] = None, progress: Progress = _noop, hand_pen_back: bool = False) -> str:
-        """The full "draw me": photo, find paper, plan, pick pen, draw, put the pen away."""
-        plan = self.plan_sketch(photo=photo, pattern=pattern, style=style)
+    def sketch(self, photo=None, pattern: Optional[str] = None, style: Optional[str] = None, progress: Progress = _noop, hand_pen_back: bool = False, subject: Optional[str] = None) -> str:
+        """The full "draw me": photo (or "draw a cat"), find paper, plan, pick pen, draw, put the pen away."""
+        if subject:
+            progress(f"Sketching {subject} first...")
+        plan = self.plan_sketch(photo=photo, pattern=pattern, style=style, subject=subject)
         progress(f"Planned {plan.stats['placement']}: about {plan.stats['est_minutes']} minutes.")
         if self.cfg.arm.backend != "sim":
             self.pick_pen()

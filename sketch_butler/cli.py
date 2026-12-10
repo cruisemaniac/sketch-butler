@@ -57,7 +57,7 @@ def cmd_calibrate_camera(args):
     from .vision import Camera
 
     cfg = load_config(args.config)
-    frame = cv2.imread(args.image) if args.image else Camera(cfg.camera.overhead_source).read()
+    frame = cv2.imread(args.image) if args.image else _butler(args).overhead().read()
     H, err = compute_homography(frame, cfg.camera.aruco_markers_mm, cfg.camera.aruco_dict)
     out = Path(cfg.camera.homography_file)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -117,7 +117,7 @@ def cmd_preview(args):
     b = _butler(args, backend="sim")
     d = b.cfg.draw
     pl = fixed_placement(d.paper_center_mm, d.paper_angle_deg, d.drawing_size_mm)
-    plan = b.plan_sketch(photo=args.photo, pattern=args.pattern, style=args.style, placement=pl)
+    plan = b.plan_sketch(photo=args.photo, pattern=args.pattern, subject=args.subject, style=args.style, placement=pl)
     print(plan.stats)
     print(f"preview: {plan.out_dir / 'preview.png'}")
 
@@ -125,7 +125,7 @@ def cmd_preview(args):
 def cmd_draw(args):
     b = _butler(args, realtime=True)
     try:
-        print(b.sketch(photo=args.photo, pattern=args.pattern, style=args.style, progress=print))
+        print(b.sketch(photo=args.photo, pattern=args.pattern, subject=args.subject, style=args.style, progress=print))
     except KeyboardInterrupt:
         b.stop()
         print("stopped")
@@ -158,7 +158,7 @@ def cmd_sim_demo(args):
     H, err = compute_homography(img, cam.aruco_markers_mm, cam.aruco_dict)
     b._H = H
     print(f"homography error {err:.2f} mm")
-    plan = b.plan_sketch(photo=args.photo, pattern=args.pattern, style=args.style, overhead_frame=img)
+    plan = b.plan_sketch(photo=args.photo, pattern=args.pattern, subject=args.subject, style=args.style, overhead_frame=img)
     print(plan.stats)
     print(b.draw_plan(plan))
     cv2.imwrite(str(plan.out_dir / "overhead.png"), img)
@@ -198,6 +198,54 @@ def cmd_cw_check(args):
     except Exception as exc:  # report, do not fail: we have our own IK
         print(f"set_pose not available ({exc}); using Sketch Butler's own IK, which is the default anyway")
     arm.close()
+
+
+def cmd_sim_setup(args):
+    """Put a camera, 4 ArUco markers and a sheet of paper into the Cyberwave sim."""
+    import cv2
+
+    from .calibration import compute_homography, detect_markers
+    from .sim_scene import CAMERA_NAME, CAMERA_PITCH_CANDIDATES, SimScene, grab_sim_frame
+
+    b = _butler(args, backend="cyberwave")  # playground: nothing billed yet
+    cfg = b.cfg
+    if args.paper_xy:
+        cfg.sim_scene.paper_xy_mm = list(args.paper_xy)
+    if args.paper_angle is not None:
+        cfg.sim_scene.paper_angle_deg = args.paper_angle
+    arm = b.backend
+    scene = SimScene(arm.cw, arm.environment_uuid, arm.twin, b.kin, cfg.sim_scene, cfg.camera.aruco_markers_mm)
+    cam = scene.build()
+    print(f"scene ready: camera twin {cam.uuid}, state in {cfg.sim_scene.state_file}")
+    if args.no_sim:
+        return
+    print("starting the MuJoCo simulation (0.01 credits a minute) ...")
+    arm.cw.affect("simulation")
+    out = Path(cfg.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    pitches = [scene.state.get("camera_pitch_deg", cfg.sim_scene.camera_pitch_deg)]
+    pitches += [p for p in CAMERA_PITCH_CANDIDATES if p not in pitches]
+    for pitch in pitches:
+        scene.add_camera(pitch)
+        frame = grab_sim_frame(cam)
+        path = out / f"sim-overhead-pitch{pitch:+.0f}.png"
+        cv2.imwrite(str(path), frame)
+        seen = detect_markers(frame, cfg.camera.aruco_dict)
+        print(f"pitch {pitch:+.0f}: frame {frame.shape[1]}x{frame.shape[0]} -> {path}; markers seen {sorted(seen)}")
+        if all(i in seen for i in cfg.camera.aruco_markers_mm):
+            break
+    else:
+        print("could not see all 4 markers; open the saved frames, then adjust sim_scene.camera_* in config.yaml")
+        return 1
+    H, err = compute_homography(frame, cfg.camera.aruco_markers_mm, cfg.camera.aruco_dict)
+    hpath = Path(cfg.camera.homography_file)
+    hpath.parent.mkdir(parents=True, exist_ok=True)
+    np.save(hpath, H)
+    print(f"saved {hpath}; marker reprojection error {err:.2f} mm")
+    b._H = H
+    pl, paper = b.find_placement(frame)
+    print(pl.describe())
+    print(f'set camera.overhead_source: "cwtwin:{CAMERA_NAME}" and draw.paper_mode: auto in config.yaml to draw from the sim camera')
 
 
 def cmd_agent(args):
@@ -246,6 +294,7 @@ def main(argv=None):
         g = s.add_mutually_exclusive_group()
         g.add_argument("--photo")
         g.add_argument("--pattern", choices=["square", "circle", "spiral", "grid"])
+        g.add_argument("--subject", help='draw anything, e.g. "a cat" (Claude sketches it)')
         s.add_argument("--style", choices=["stipple", "dotted", "lines"])
         if name == "sim-demo":
             s.add_argument("--paper-xy", type=float, nargs=2, default=[200.0, 40.0])
@@ -258,6 +307,11 @@ def main(argv=None):
     s.set_defaults(fn=cmd_home)
     s = sub.add_parser("cw-check", help="check the Cyberwave twin connection and joint names")
     s.set_defaults(fn=cmd_cw_check)
+    s = sub.add_parser("sim-setup", help="add an overhead camera, markers and paper to the Cyberwave sim")
+    s.add_argument("--paper-xy", type=float, nargs=2, help="paper centre in table mm")
+    s.add_argument("--paper-angle", type=float, help="paper angle in degrees")
+    s.add_argument("--no-sim", action="store_true", help="only build the scene; don't start MuJoCo")
+    s.set_defaults(fn=cmd_sim_setup)
     s = sub.add_parser("agent", help="talk to the butler (typed, or voice with stt: whisper)")
     s.set_defaults(fn=cmd_agent)
 

@@ -29,7 +29,8 @@ through a speaker, so keep every reply to one or two short, warm, slightly cheek
 spoken sentences, with no lists or formatting.
 
 You can draw a portrait of the person in front of you (stipple dots by default, \
-which looks retro), draw test patterns, fetch small desk objects and hand them over, \
+which looks retro), draw anything they name ("draw a cat") from your own imagination, \
+draw test patterns, fetch small desk objects and hand them over, \
 go home, and stop. Call a tool whenever the person asks for one of those; for \
 anything else, just talk. Before a portrait, say something playful like asking \
 them to hold still. While drawing, you get progress notes; you may comment on them \
@@ -51,6 +52,25 @@ TOOLS: List[Dict[str, Any]] = [
                 }
             },
             "required": ["style"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "name": "draw_subject",
+        "description": "Draw something the person names (an animal, object, scene, doodle) as your own "
+        "line drawing on the paper. Not for portraits of the person in front of you.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "subject": {"type": "string", "description": "What to draw, in a few words, e.g. 'a cat wearing a hat'."},
+                "style": {
+                    "type": "string",
+                    "enum": ["dotted", "lines"],
+                    "description": "dotted = lines made of dots (default, retro look); lines = continuous pen lines.",
+                },
+            },
+            "required": ["subject", "style"],
             "additionalProperties": False,
         },
         "strict": True,
@@ -114,6 +134,8 @@ class Agent:
         if name == "draw_portrait":
             self.say("Hold still, this is my good side too.")
             return b.sketch(style=args.get("style", "stipple"), progress=progress)
+        if name == "draw_subject":
+            return b.sketch(subject=args["subject"], style=args.get("style", "dotted"), progress=progress)
         if name == "draw_pattern":
             return b.sketch(pattern=args["pattern"], progress=progress)
         if name == "fetch":

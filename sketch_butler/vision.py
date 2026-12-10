@@ -28,7 +28,9 @@ class Camera:
     ``source`` is an int (webcam index, e.g. the Logitech), a stream URL
     (an Android phone running IP Webcam or DroidCam gives something like
     ``http://192.168.1.20:8080/video``), a path to an image (tests), or
-    ``"cyberwave:<sensor_id>"`` together with a twin that has the camera.
+    ``"cyberwave:<sensor_id>"`` together with a twin that has the camera,
+    or ``"cwtwin:<camera twin name or uuid>"`` for a separate camera twin
+    such as the simulated overhead camera (``twin`` is then that camera).
     """
 
     def __init__(self, source, twin=None):
@@ -50,6 +52,12 @@ class Camera:
             if not ok:
                 raise RuntimeError(f"camera {self.source} returned no frame")
             return frame
+        if isinstance(self.source, str) and self.source.startswith("cwtwin:"):
+            if self.twin is None:
+                raise RuntimeError("a cwtwin: camera source needs the camera twin")
+            from .sim_scene import grab_sim_frame
+
+            return grab_sim_frame(self.twin)
         if isinstance(self.source, str) and self.source.startswith("cyberwave:"):
             if self.twin is None:
                 raise RuntimeError("a cyberwave camera source needs the twin")

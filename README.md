@@ -14,6 +14,7 @@ Status: written and tested offline against a kinematic simulator (31 tests). Nex
 | `cw.affect("playground" / "simulation" / "live")` | Same code drives the browser playground, MuJoCo, or the real arm: one config switch |
 | Edge pairing (`cyberwave pair`) and dashboard calibration | Brings the real arm online behind the same twin |
 | Twin cameras (`twin.capture_frame`) | Optional camera source (`"cyberwave:<sensor_id>"`) instead of a local webcam |
+| `cyberwave/standard-cam` + `cyberwave/fiducial_marker` + `cyberwave/cube` | `butler sim-setup` builds the drawing table in the MuJoCo sim: overhead camera, the 4 ArUco markers and a sheet of paper, so paper finding runs before the arm arrives |
 | Cartesian `set_pose` | `butler cw-check` probes it; Sketch Butler ships its own IK so it works either way |
 | Local Teleop, recording, datasets, SmolVLA cloud training | Planned stretch: a learned pen pick trained from teleop demos with the leader arm |
 
@@ -51,10 +52,11 @@ export GEMINI_API_KEY=...        # for fetch (Gemini Robotics-ER pointing)
 ## Try it with no hardware
 
 ```bash
-pytest                                   # 31 tests, about 10 s
+pytest                                   # 37 tests, about 12 s
 butler sim-demo --photo me.jpg           # fake overhead camera, paper at an angle, full stipple run
 butler sim-demo --pattern spiral --style dotted --paper-xy 210 -30 --paper-angle 60
 butler preview --photo me.jpg            # just the drawing preview
+butler preview --subject "a cat"         # Claude sketches a cat, drawn in dots (needs ANTHROPIC_API_KEY)
 ```
 
 Each run writes a folder under `runs/` with `preview.png`, `drawing.svg`, `plan.txt` and, for the sim demo, `sim_result.png`: the overhead view with every point the simulated pen tip touched.
@@ -67,6 +69,15 @@ butler --mode playground draw --pattern square --style lines
 ```
 
 `cw-check` finds the one SO-101 twin in `arm.environment_id` (UUID, slug or name) and never creates a twin. Cyberwave's `set_pose` is not offered for the SO-101 twin yet, so Sketch Butler's own IK drives it with `set_joints`. If `cw-check` reports unmatched joint names, set `arm.joint_names` in `config.yaml`.
+
+## In the MuJoCo simulation, with a camera
+
+```bash
+butler sim-setup                         # adds the camera, 4 markers and A5 paper; starts MuJoCo; calibrates
+butler sim-setup --paper-xy 210 -30 --paper-angle 60    # move the paper and check it is found again
+```
+
+`sim-setup` places everything relative to the SO-101 twin, saves the camera view to `runs/`, finds the markers and writes `calibration/homography.npy`. Then set `camera.overhead_source: "cwtwin:Sketch Butler overhead cam"` and `arm.cyberwave_mode: simulation` in `config.yaml`, and `butler draw` finds the simulated paper the same way it will find a real one. MuJoCo costs 0.01 Cyberwave credits a minute; the free 50 credits a month cover about 80 hours.
 
 ## On the real arm
 

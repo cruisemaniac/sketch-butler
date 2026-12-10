@@ -161,6 +161,12 @@ class AgentConfig:
     whisper_model: str = "base.en"
 
 
+def _sim_scene_cfg():
+    from .sim_scene import SimSceneConfig
+
+    return SimSceneConfig()
+
+
 @dataclass
 class Config:
     arm: ArmConfig = field(default_factory=ArmConfig)
@@ -170,6 +176,7 @@ class Config:
     fetch: FetchConfig = field(default_factory=FetchConfig)
     rack: RackConfig = field(default_factory=RackConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
+    sim_scene: "SimSceneConfig" = field(default_factory=lambda: _sim_scene_cfg())
     output_dir: str = "runs"
 
 

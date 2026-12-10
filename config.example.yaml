@@ -26,7 +26,8 @@ draw:
   drawing_size_mm: 140
 
 camera:
-  overhead_source: 1    # Logitech index, or a phone stream like "http://192.168.1.20:8080/video"
+  overhead_source: 1    # Logitech index, a phone stream like "http://192.168.1.20:8080/video",
+                        # or "cwtwin:Sketch Butler overhead cam" for the simulated camera (butler sim-setup)
   front_source: 0       # laptop webcam for the portrait photo
   # Tape the 4 markers (butler markers) with their centres here, in mm from the base axis:
   aruco_markers_mm:
