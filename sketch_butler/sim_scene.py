@@ -276,7 +276,7 @@ class SimScene:
         return self.add_camera(self.state.get("camera_pitch_deg"))
 
 
-def grab_sim_frame(camera_twin, tries: int = 10, wait_s: float = 2.0):
+def grab_sim_frame(camera_twin, tries: int = 30, wait_s: float = 2.0):
     """Latest rendered frame from the camera twin in the running MuJoCo sim."""
     import time
 
@@ -289,7 +289,7 @@ def grab_sim_frame(camera_twin, tries: int = 10, wait_s: float = 2.0):
             if frame is not None:
                 return frame
             last = "empty frame"
-        except Exception as e:  # the stream takes a few seconds to start
+        except Exception as e:
             last = e
-            time.sleep(wait_s)
+        time.sleep(wait_s)  # a fresh sim's camera stream takes a while to start
     raise RuntimeError(f"no frame from the sim camera: {last}")
