@@ -39,6 +39,7 @@ class CmykParams:
     pitch: float = 1.0 / 45  # grid spacing as a fraction of the drawing side (~2.7 mm at 120 mm)
     inks: Sequence[str] = field(default_factory=lambda: list(ORDER))
     gamma: float = 1.0  # >1 lightens mid-tones (fewer dots, faster)
+    saturation: float = 1.6  # markers are bright; boosting colour keeps photos from going muddy
     black_gen: float = 1.0  # how much of the shared grey goes to the black pen
     max_dots: int = 6000
 
@@ -107,6 +108,10 @@ def photo_to_cmyk_dots(image, prm: CmykParams | None = None) -> Tuple[List[np.nd
     s = min(h, w)  # centre square crop
     img = img[(h - s) // 2:(h - s) // 2 + s, (w - s) // 2:(w - s) // 2 + s]
     img = cv2.resize(img, (400, 400), interpolation=cv2.INTER_AREA)
+    if prm.saturation != 1.0:
+        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV).astype(float)
+        hsv[..., 1] = np.clip(hsv[..., 1] * prm.saturation, 0, 255)
+        img = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(float) / 255.0
     rgb = rgb ** (1.0 / prm.gamma)
     cover = to_cmyk(rgb, prm.black_gen)
