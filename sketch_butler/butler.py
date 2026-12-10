@@ -234,7 +234,16 @@ class Butler:
         # 1. picture -> strokes and/or dots in 0..1 units
         strokes01: List[np.ndarray] = []
         dots01: List[np.ndarray] = []
-        if pattern or subject:
+        ink_colors = None
+        inks: List[str] = []
+        if style == "cmyk" and not (pattern or subject):
+            from .cmyk import CmykParams, photo_to_cmyk_dots
+
+            if photo is None:
+                photo = self.take_photo(out)
+            pitch = d.cmyk_pitch_mm / placement.size_mm
+            dots01, inks, ink_colors = photo_to_cmyk_dots(photo, CmykParams(pitch=pitch, inks=d.cmyk_inks))
+        elif pattern or subject:
             if subject:
                 from .generate import draw_subject
 
@@ -261,7 +270,7 @@ class Butler:
 
         # 2. previews
         st.save_svg(strokes01, out / "drawing.svg")
-        preview = render_dots(dots01, str(out / "preview.png")) if dots01 else np.full((800, 800, 3), 255, np.uint8)
+        preview = render_dots(dots01, str(out / "preview.png"), colors=ink_colors) if dots01 else np.full((800, 800, 3), 255, np.uint8)
         for s in strokes01:
             pts = np.round(np.asarray(s) * 800).astype(np.int32).reshape(-1, 1, 2)
             cv2.polylines(preview, [pts], False, (20, 20, 20), 2, cv2.LINE_AA)
@@ -283,6 +292,8 @@ class Butler:
         n_dots = int(sum(len(x) for x in paper_dots))
         stats["dots"] = n_dots
         stats["style"] = style
+        if inks:
+            stats["inks"] = ", ".join(f"{n} {len(L)}" for n, L in zip(inks, dots01))
         stats["placement"] = placement.describe()
         stats["est_minutes"] = round(stats["est_minutes"] + n_dots * self._seconds_per_dot() / 60, 1)
         stats["waypoints"] = int(sum(len(p) for _, p, _ in segments))

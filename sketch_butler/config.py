@@ -90,6 +90,9 @@ class DrawConfig:
     paper_angle_deg: float = 0.0  # direction of the picture's top, 180 = toward the arm
     paper_margin_mm: float = 12.0
     min_drawing_mm: float = 60.0
+    # Colour dots ("cmyk" style): grid spacing and which marker colours to use.
+    cmyk_pitch_mm: float = 2.6
+    cmyk_inks: List[str] = field(default_factory=lambda: ["yellow", "cyan", "magenta", "black"])
 
 
 @dataclass

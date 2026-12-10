@@ -295,7 +295,7 @@ def main(argv=None):
         g.add_argument("--photo")
         g.add_argument("--pattern", choices=["square", "circle", "spiral", "grid"])
         g.add_argument("--subject", help='draw anything, e.g. "a cat" (Claude sketches it)')
-        s.add_argument("--style", choices=["stipple", "dotted", "lines"])
+        s.add_argument("--style", choices=["stipple", "dotted", "lines", "cmyk"])
         if name == "sim-demo":
             s.add_argument("--paper-xy", type=float, nargs=2, default=[200.0, 40.0])
             s.add_argument("--paper-angle", type=float, default=25.0)

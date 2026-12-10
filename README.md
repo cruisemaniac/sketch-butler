@@ -57,6 +57,7 @@ butler sim-demo --photo me.jpg           # fake overhead camera, paper at an ang
 butler sim-demo --pattern spiral --style dotted --paper-xy 210 -30 --paper-angle 60
 butler preview --photo me.jpg            # just the drawing preview
 butler preview --subject "a cat"         # Claude sketches a cat, drawn in dots (needs ANTHROPIC_API_KEY)
+butler preview --photo me.jpg --style cmyk   # colour dots: yellow, cyan, magenta, black layers (preview only for now)
 ```
 
 Each run writes a folder under `runs/` with `preview.png`, `drawing.svg`, `plan.txt` and, for the sim demo, `sim_result.png`: the overhead view with every point the simulated pen tip touched.

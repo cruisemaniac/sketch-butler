@@ -44,3 +44,23 @@ def test_line_pattern_in_sim(cfg):
     contacts, _ = pen_contacts(b, plan)
     assert len(contacts) > 100
     assert (plan.out_dir / "preview.png").exists()
+
+
+def test_cmyk_makes_one_layer_per_ink(cfg):
+    import cv2
+
+    from sketch_butler.cmyk import photo_to_cmyk_dots, CmykParams
+
+    img = np.zeros((300, 300, 3), np.uint8)
+    img[:, :100] = (255, 200, 0)    # BGR: cyan-ish block
+    img[:, 100:200] = (60, 0, 220)  # red: magenta + yellow
+    img[:, 200:] = (30, 30, 30)     # near black
+    layers, inks, colors = photo_to_cmyk_dots(img, CmykParams(pitch=1 / 40))
+    assert inks == ["yellow", "cyan", "magenta", "black"]
+    cyan = layers[inks.index("cyan")]
+    left, middle = (cyan[:, 0] < 0.3).sum(), ((cyan[:, 0] > 0.36) & (cyan[:, 0] < 0.64)).sum()
+    assert left > 5 * max(middle, 1)  # the red block needs no cyan
+    black = layers[inks.index("black")]
+    assert (black[:, 0] > 0.6).mean() > 0.8
+    for L in layers:
+        assert L.min() >= 0 and L.max() <= 1
