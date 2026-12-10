@@ -7,8 +7,10 @@ arm:
   asset: the-robot-studio/so101
   # twin_id: your-workspace/twins/so101-desk   # reuse an existing twin instead of creating one
   # environment_id: your-workspace/envs/desk
-  # If `butler cw-check` reports unmatched joint names, map them here:
+  # The dashboard twin names its joints "1".."6" (base to gripper); that is the default.
   # joint_names: {shoulder_pan: "1", shoulder_lift: "2", elbow_flex: "3", wrist_flex: "4", wrist_roll: "5", gripper: "6"}
+  # If a joint moves the wrong way in the playground, flip it:
+  # joint_sign: {shoulder_lift: -1}
   gripper_open_rad: 1.2
   gripper_pen_rad: 0.15
 
