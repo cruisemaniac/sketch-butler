@@ -1,0 +1,49 @@
+# Copy to config.yaml and edit. Anything left out keeps its default
+# (see sketch_butler/config.py). Lengths in mm, angles in radians unless named _deg.
+
+arm:
+  backend: cyberwave          # cyberwave | sim (offline)
+  cyberwave_mode: playground  # playground (browser sim, free) | simulation (MuJoCo, credits) | live (real arm)
+  asset: the-robot-studio/so101
+  # twin_id: your-workspace/twins/so101-desk   # reuse an existing twin instead of creating one
+  # environment_id: your-workspace/envs/desk
+  # If `butler cw-check` reports unmatched joint names, map them here:
+  # joint_names: {shoulder_pan: "1", shoulder_lift: "2", elbow_flex: "3", wrist_flex: "4", wrist_roll: "5", gripper: "6"}
+  gripper_open_rad: 1.2
+  gripper_pen_rad: 0.15
+
+draw:
+  style: stipple        # stipple | dotted | lines
+  dots: 1800            # about 1 dot per 0.6 s
+  pen_offset_mm: 40     # how far the pen tip sticks out past the gripper frame
+  z_down_mm: 0.0        # found with the grid test
+  z_up_mm: 15
+  paper_mode: auto      # auto = find the sheet with the overhead camera; fixed = use paper_center_mm
+  paper_center_mm: [190, 0]
+  paper_angle_deg: 180  # fixed mode: picture top points at the arm
+  drawing_size_mm: 140
+
+camera:
+  overhead_source: 1    # Logitech index, or a phone stream like "http://192.168.1.20:8080/video"
+  front_source: 0       # laptop webcam for the portrait photo
+  # Tape the 4 markers (butler markers) with their centres here, in mm from the base axis:
+  aruco_markers_mm:
+    0: [100, 150]
+    1: [300, 150]
+    2: [300, -150]
+    3: [100, -150]
+
+rack:
+  radius_mm: 165        # pen holder distance from the base axis
+  start_deg: -50        # direction (0 = straight ahead, negative = arm's right)
+  tip_z_mm: 12          # height of the pen tip resting in the holder
+
+fetch:
+  tray_mm: [150, -170]
+  handover_zone_mm: [120, 130, 260, 220]   # xmin, ymin, xmax, ymax
+
+agent:
+  model: claude-opus-5-5
+  effort: low
+  stt: typed            # typed | whisper
+  tts: say              # print | say (macOS) | pyttsx3

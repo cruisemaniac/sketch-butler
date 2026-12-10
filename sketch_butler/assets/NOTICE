@@ -1,0 +1,4 @@
+so101.urdf is from TheRobotStudio/SO-ARM100
+(https://github.com/TheRobotStudio/SO-ARM100, Simulation/SO101/so101_new_calib.urdf),
+licensed under the Apache License 2.0. Only the kinematic data is used; the
+mesh files it references are not included.

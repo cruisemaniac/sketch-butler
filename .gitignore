@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.venv/
+runs/
+calibration/
+config.yaml
+.env
+*.npy
+markers.png
+paper.png

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sketch-butler"
+version = "0.1.0"
+description = "A voice-driven SO-101 arm on Cyberwave that stipple-draws your portrait on paper placed anywhere, and fetches things."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "numpy>=1.26",
+  "opencv-contrib-python>=4.9",
+  "scipy>=1.11",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+robot = ["cyberwave>=0.7.6"]
+agent = ["anthropic>=2.19"]
+vision = ["google-genai>=1.0", "mediapipe>=0.10"]
+voice = ["faster-whisper>=1.0", "sounddevice>=0.4"]
+background = ["rembg>=2.0"]
+all = ["sketch-butler[robot,agent,vision,voice,background]"]
+dev = ["pytest>=8", "scikit-image>=0.22"]
+
+[project.scripts]
+butler = "sketch_butler.cli:main"
+
+[tool.setuptools]
+packages = ["sketch_butler"]
+
+[tool.setuptools.package-data]
+sketch_butler = ["assets/*.urdf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
