@@ -56,6 +56,18 @@ class SimSceneConfig:
     paper_xy_mm: List[float] = field(default_factory=lambda: [195.0, 15.0])
     paper_angle_deg: float = 25.0
     paper_size_mm: List[float] = field(default_factory=lambda: [148.0, 210.0])  # A5
+    # Cyberwave's MuJoCo model of the SO-101 sits yawed against its twin
+    # pose: with the twin at identity rotation and all joints at zero, the
+    # sim arm reaches along world -y, while the URDF (ours and Cyberwave's)
+    # reaches along +x. Measured with the overhead sim camera; joint signs
+    # match. Set to 0 for a scene whose arm model follows the URDF.
+    arm_base_yaw_deg: float = -90.0
+    # Where the sim arm's base really sits, in the arm's own frame (mm,
+    # x forward, y left), relative to the twin's reported position. Measured
+    # by touching the jaw tip to the table at 3 targets with the wrist rolled
+    # +/-80 deg (which cancels the jaw's own offset): the tip landed a
+    # constant (-15, +20) mm away regardless of pan, so the base is there.
+    arm_base_offset_mm: List[float] = field(default_factory=lambda: [-15.0, 20.0])
     state_file: str = "calibration/sim_scene.json"
 
 
@@ -78,6 +90,11 @@ def quat_to_matrix(q: Dict[str, float]) -> np.ndarray:
     )
 
 
+def rot_z(deg: float) -> np.ndarray:
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
 def yaw_of(R: np.ndarray) -> float:
     return math.degrees(math.atan2(R[1, 0], R[0, 0]))
 
@@ -88,6 +105,9 @@ class TableFrame:
 
     ``urdf_from_table`` undoes the kinematics' forward-axis rotation, so a
     table point maps to the same place the FK puts the pen tip.
+    ``R_world_arm`` is where the simulated arm's URDF base frame actually
+    points: the twin's rotation times the sim model's own base yaw
+    (``SimSceneConfig.arm_base_yaw_deg``).
     """
 
     origin_m: np.ndarray
@@ -103,11 +123,14 @@ class TableFrame:
         return yaw_of(R) + table_yaw_deg
 
     @classmethod
-    def from_twin(cls, twin, kin) -> "TableFrame":
+    def from_twin(cls, twin, kin, base_yaw_deg: float = 0.0, base_offset_mm: Sequence[float] = (0.0, 0.0)) -> "TableFrame":
         pos = twin._get_current_position()
         rot = twin._get_current_rotation()
         origin = np.array([pos.get("x", 0.0), pos.get("y", 0.0), pos.get("z", 0.0)], float)
-        return cls(origin, quat_to_matrix(rot), kin._urdf_forward.T)
+        R = quat_to_matrix(rot) @ rot_z(base_yaw_deg)
+        urdf_from_table = kin._urdf_forward.T
+        off = np.array([base_offset_mm[0], base_offset_mm[1], 0.0]) / 1000.0
+        return cls(origin + R @ (urdf_from_table @ off), R, urdf_from_table)
 
 
 # ---------------------------------------------------------------- params
@@ -154,7 +177,7 @@ class SimScene:
         self.cw = cw
         self.api = cw.api
         self.env = environment_uuid
-        self.frame = TableFrame.from_twin(arm_twin, kin)
+        self.frame = TableFrame.from_twin(arm_twin, kin, cfg.arm_base_yaw_deg, cfg.arm_base_offset_mm)
         self.cfg = cfg
         self.markers_mm = {int(k): v for k, v in markers_mm.items()}
         self.state_path = Path(cfg.state_file)

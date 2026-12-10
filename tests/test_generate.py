@@ -83,3 +83,39 @@ def test_table_frame_follows_arm_pose():
     expect = np.array([1.0, 2.0, 0.0]) + quat_to_matrix(rot) @ urdf_tip
     assert np.allclose(w, expect)
     assert np.allclose(f.to_world((0, 0, 0)), [1.0, 2.0, 0.0])
+
+
+def test_table_frame_applies_sim_base_yaw():
+    """Cyberwave's MuJoCo SO-101 reaches along world -y with the twin at
+    identity (measured with the sim camera), so with the default base yaw
+    table forward (+x) is world -y and the arm's left (+y) is world +x."""
+    from sketch_butler.sim_scene import SimSceneConfig
+
+    kin = SO101Kinematics(tool_offset_mm=0.0)
+    ident = {"w": 1.0, "x": 0, "y": 0, "z": 0}
+    twin = SimpleNamespace(_get_current_position=lambda: {"x": 0.0, "y": -0.03, "z": 0.0}, _get_current_rotation=lambda: ident)
+    f = TableFrame.from_twin(twin, kin, SimSceneConfig().arm_base_yaw_deg)
+    assert np.allclose(f.to_world((200, 0, 0)), [0.0, -0.23, 0.0], atol=1e-3)
+    assert np.allclose(f.to_world((0, 100, 0)), [0.1, -0.03, 0.0], atol=1e-3)
+    # the FK tip at q = 0 lands along world -y too
+    tip_mm, _ = kin.fk(np.zeros(5))
+    w = f.to_world(tip_mm)
+    assert w[1] < -0.3 and abs(w[0]) < 0.01
+    # objects keep their angle relative to the arm: table yaw 0 is world yaw -90
+    assert math.isclose(f.world_yaw(0.0), -90.0, abs_tol=0.01)
+    # and with no base yaw the frame is the twin's own
+    assert np.allclose(TableFrame.from_twin(twin, kin).to_world((200, 0, 0)), [0.2, -0.03, 0.0], atol=1e-3)
+
+
+def test_table_frame_base_offset_is_in_the_arm_frame():
+    """The measured base offset (arm x back 15 mm, y left 20 mm) moves the
+    table origin; with the -90 deg sim yaw, arm +y is world +x."""
+    kin = SO101Kinematics(tool_offset_mm=0.0)
+    ident = {"w": 1.0, "x": 0, "y": 0, "z": 0}
+    twin = SimpleNamespace(_get_current_position=lambda: {"x": 0.0, "y": -0.03, "z": 0.0}, _get_current_rotation=lambda: ident)
+    f = TableFrame.from_twin(twin, kin, -90.0, (-15.0, 20.0))
+    assert np.allclose(f.to_world((0, 0, 0)), [0.020, -0.015, 0.0], atol=2e-4)
+    # offsets shift, they do not rotate the frame
+    plain = TableFrame.from_twin(twin, kin, -90.0)
+    d = f.to_world((200, 50, 0)) - plain.to_world((200, 50, 0))
+    assert np.allclose(d, [0.020, 0.015, 0.0], atol=2e-4)
