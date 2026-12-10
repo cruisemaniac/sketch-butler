@@ -60,6 +60,8 @@ def test_cmyk_makes_one_layer_per_ink(cfg):
     cyan = layers[inks.index("cyan")]
     left, middle = (cyan[:, 0] < 0.3).sum(), ((cyan[:, 0] > 0.36) & (cyan[:, 0] < 0.64)).sum()
     assert left > 5 * max(middle, 1)  # the red block needs no cyan
+    dark = lambda L: ((L[:, 0] > 0.7) & (L[:, 0] < 0.97)).sum()
+    assert dark(layers[inks.index("black")]) > 10 * max(dark(layers[inks.index("cyan")]), 1)  # black areas use the black pen only
     black = layers[inks.index("black")]
     assert (black[:, 0] > 0.6).mean() > 0.8
     for L in layers:

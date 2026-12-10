@@ -39,16 +39,21 @@ class CmykParams:
     pitch: float = 1.0 / 45  # grid spacing as a fraction of the drawing side (~2.7 mm at 120 mm)
     inks: Sequence[str] = field(default_factory=lambda: list(ORDER))
     gamma: float = 1.0  # >1 lightens mid-tones (fewer dots, faster)
-    black_gen: float = 0.8  # how much of the shared grey goes to black
+    black_gen: float = 1.0  # how much of the shared grey goes to the black pen
     max_dots: int = 6000
 
 
-def to_cmyk(rgb01: np.ndarray, black_gen: float = 0.8) -> Dict[str, np.ndarray]:
-    """RGB in 0..1 to ink coverage 0..1 per channel, with grey-component replacement."""
+def to_cmyk(rgb01: np.ndarray, black_gen: float = 1.0) -> Dict[str, np.ndarray]:
+    """RGB in 0..1 to ink coverage 0..1 per channel, with grey-component replacement.
+
+    The grey shared by C, M and Y goes to the black pen and is taken out of
+    the colours, so dark and grey areas use one pen instead of three. (The
+    print-industry form divides by 1 - k, which puts the colours back at
+    full strength under black: right for ink, wrong for felt-tip dots.)
+    """
     c, m, y = 1 - rgb01[..., 0], 1 - rgb01[..., 1], 1 - rgb01[..., 2]
     k = np.minimum(np.minimum(c, m), y) * black_gen
-    d = np.maximum(1 - k, 1e-6)
-    return {"cyan": (c - k) / d, "magenta": (m - k) / d, "yellow": (y - k) / d, "black": k}
+    return {"cyan": c - k, "magenta": m - k, "yellow": y - k, "black": k}
 
 
 def _screen_samples(cover: np.ndarray, pitch: float, angle_deg: float, offset: float) -> Tuple[np.ndarray, np.ndarray]:
