@@ -22,16 +22,16 @@ class ArmConfig:
     asset: str = "the-robot-studio/so101"
     twin_id: Optional[str] = None
     environment_id: Optional[str] = None
-    # Cyberwave twin joint name for each URDF joint. The SO-101 twin in the
-    # Cyberwave dashboard lists its joints as "1".."6", base to gripper.
+    # Cyberwave twin joint name for each URDF joint. The SO-101 twin reports
+    # its joints as "_1".."_6" over the SDK (the dashboard shows 1..6).
     joint_names: Dict[str, str] = field(
         default_factory=lambda: {
-            "shoulder_pan": "1",
-            "shoulder_lift": "2",
-            "elbow_flex": "3",
-            "wrist_flex": "4",
-            "wrist_roll": "5",
-            "gripper": "6",
+            "shoulder_pan": "_1",
+            "shoulder_lift": "_2",
+            "elbow_flex": "_3",
+            "wrist_flex": "_4",
+            "wrist_roll": "_5",
+            "gripper": "_6",
         }
     )
     # Per-joint sign and offset between URDF zero and the twin's zero,

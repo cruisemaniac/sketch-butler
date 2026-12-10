@@ -9,6 +9,7 @@ gripper. Never call a backend directly from a skill: go through
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Protocol, Tuple
@@ -81,7 +82,11 @@ class CyberwaveArm:
             raise RuntimeError("pip install cyberwave (or pip install -e '.[robot]')") from exc
 
         self.cfg = cfg
-        self.cw = Cyberwave(environment_id=cfg.environment_id) if cfg.environment_id else Cyberwave()
+        self.cw = Cyberwave()
+        env = self._resolve_environment(cfg.environment_id) if cfg.environment_id else None
+        if env:
+            self.cw = Cyberwave(environment_id=env)
+        self.environment_uuid = env
         self.cw.affect(cfg.cyberwave_mode)
         twin_id = cfg.twin_id or self._find_twin(cfg)
         self.twin = self.cw.twin(twin_id=twin_id)
@@ -89,15 +94,30 @@ class CyberwaveArm:
         self._from_twin = {v: k for k, v in self._to_twin.items()}
         log.info("Cyberwave twin ready (%s mode)", cfg.cyberwave_mode)
 
+    def _resolve_environment(self, env: str) -> str:
+        """Accept an environment UUID, its slug, or its name; return the UUID.
+
+        The REST API only resolves UUIDs in the twins path, so look slugs up.
+        """
+        if re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", env):
+            return env
+        want = env.rstrip("/").split("/")[-1].lower()
+        for e in self.cw.environments.list():
+            slug = (getattr(e, "slug", "") or "").rstrip("/").split("/")[-1].lower()
+            if want in (slug, (e.name or "").lower()):
+                log.info("environment %s is %s", env, e.uuid)
+                return e.uuid
+        raise RuntimeError(f"no environment matches {env!r}")
+
     def _find_twin(self, cfg: ArmConfig) -> str:
         """The one SO-101 twin already in ``environment_id``.
 
         Never creates a twin: cw.twin(asset) would add a new one, so we
         look up the existing twin instead and fail loudly if it is ambiguous.
         """
-        if not cfg.environment_id:
+        if not self.environment_uuid:
             raise RuntimeError("set arm.twin_id or arm.environment_id in config.yaml")
-        twins = list(self.cw.twins.list(environment_id=cfg.environment_id))
+        twins = list(self.cw.twins.list(environment_id=self.environment_uuid))
         names = [f"{t.name} ({t.uuid})" for t in twins]
         arms = [t for t in twins if "101" in (t.name or "") or "so101" in str(getattr(t, "slug", "") or "")]
         if len(arms) == 1:

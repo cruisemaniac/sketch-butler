@@ -66,7 +66,7 @@ butler cw-check                          # connects to the twin, reads and maps 
 butler --mode playground draw --pattern square --style lines
 ```
 
-If `cw-check` reports unmatched joint names, set `arm.joint_names` in `config.yaml`.
+`cw-check` finds the one SO-101 twin in `arm.environment_id` (UUID, slug or name) and never creates a twin. Cyberwave's `set_pose` is not offered for the SO-101 twin yet, so Sketch Butler's own IK drives it with `set_joints`. If `cw-check` reports unmatched joint names, set `arm.joint_names` in `config.yaml`.
 
 ## On the real arm
 
